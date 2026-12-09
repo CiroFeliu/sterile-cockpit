@@ -1,0 +1,68 @@
+#!/bin/bash
+name=$(basename "$0")
+here=$(cd "$(dirname "$0")" && pwd)
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+input=""
+if [ "$name" = "pre-push" ]; then
+  input=$(cat)
+fi
+
+say() {
+  python3 "$here/messages.py" "$1" >&2
+}
+
+local_rule="$HOME/.agents/git-hooks-local/$name"
+if [ -x "$local_rule" ]; then
+  if [ "$name" = "pre-push" ]; then
+    printf '%s\n' "$input" | "$local_rule" "$@" || exit 1
+  else
+    "$local_rule" "$@" || exit 1
+  fi
+fi
+
+scan_range() {
+  gitleaks git --no-banner --redact --verbose --log-level error --log-opts="$1" || {
+    say secret_in_push
+    exit 1
+  }
+}
+
+if command -v gitleaks >/dev/null 2>&1; then
+  zero=0000000000000000000000000000000000000000
+  if [ "$name" = "pre-commit" ]; then
+    gitleaks git --pre-commit --staged --no-banner --redact --verbose --log-level error || {
+      say secret_in_commit
+      exit 1
+    }
+  elif [ "$name" = "pre-push" ]; then
+    while read -r _ local_sha _ remote_sha; do
+      [ -z "$local_sha" ] && continue
+      [ "$local_sha" = "$zero" ] && continue
+      if [ "$remote_sha" = "$zero" ]; then
+        scan_range "$local_sha --not --remotes"
+      else
+        scan_range "$remote_sha..$local_sha"
+      fi
+    done <<< "$input"
+  fi
+elif [ "$name" = "pre-commit" ] || [ "$name" = "pre-push" ]; then
+  say gitleaks_missing
+fi
+
+if [ "$name" = "pre-commit" ]; then
+  comments=$(python3 "$here/added-comments.py" 2>/dev/null)
+  if [ -n "$comments" ]; then
+    say comments_added
+    printf '%s\n' "$comments" >&2
+  fi
+fi
+
+local_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/$name"
+if [ -x "$local_hook" ] && [ "$(cd "$(dirname "$local_hook")" && pwd)" != "$here" ]; then
+  if [ "$name" = "pre-push" ]; then
+    printf '%s\n' "$input" | "$local_hook" "$@" || exit $?
+  else
+    "$local_hook" "$@" || exit $?
+  fi
+fi
+exit 0

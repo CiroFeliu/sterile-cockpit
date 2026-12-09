@@ -1,0 +1,63 @@
+# sterile-cockpit
+
+A working method for coding agents that does not depend on the agent in use: one set of rules, guards that enforce the mechanical ones, Git hooks that bind every agent and the person alike, and a few skills.
+
+The name comes from aviation's sterile cockpit rule: during the critical phases of a flight, nothing that is not essential to flying it goes on in the cockpit.
+
+It is written in the first person: "I" and "me" are the person the agent works for. Nothing here is specific to one person; what an installation needs to know about its owner lives outside this repository (see "What is yours").
+
+## What is here
+
+| Path | What it is | Where it is installed |
+|---|---|---|
+| `AGENTS.md` | The rules: commit cadence, one worktree and one session per change, code review before a pull request, nothing private in any repository, no comments in code, session hygiene, response style | `~/AGENTS.md` |
+| `guards/` | A Python package that turns each tool call of an agent into a neutral action (a shell command, a file write, a subagent, an email, a prompt) and answers deny or ask. Thin adapters for Claude Code, Codex and Antigravity CLI | `~/.agents/guards` |
+| `git-hooks/` | Global Git hooks (`core.hooksPath`): `gitleaks` on commit and push, a warning for added comments, and your own local hooks | `~/.config/git/hooks` |
+| `claude-hooks/` | Claude Code hooks that belong to the method: on compaction, one tells the summary what to keep and reminds the session to write the handoff note | `~/.claude/hooks` |
+| `skills/` | Skills in the open `SKILL.md` format: design review, SonarQube Cloud review, and two for Compose Multiplatform UI | `~/.agents/skills/<name>` |
+| `bin/gh-issue-status` | Reads and sets GitHub's native issue status | `~/.local/bin/gh-issue-status` (put `~/.local/bin` on your `PATH`) |
+
+The rules name the tools the method is built on: [Taxilane](https://github.com/CiroFeliu/Taxilane) for worktrees, Herdr for sessions, OpenSpec for planning, `gh` for GitHub. They also lean on Claude Code's own pieces where it is the agent: its `code-review` skill, the `Explore` subagent and messages between sessions.
+
+## What is yours
+
+- `~/AGENTS.personal.md`: rules that only apply to you (accounts, schedule, machines, where your notes live). The method refers to it as "my personal rules".
+- `~/AGENTS.private.md`: operational details of private infrastructure. Never in a repository.
+- `~/.agents/guards.json`: what the guards take from you. Every key is optional; a rule whose value is missing is off, and a file that cannot be read makes the guards ask before each tool call instead of switching rules off. `protected_push_exempt` lists the repositories (paths, `~` allowed) where a push to `develop`, `main`, `master` or `epic/*` goes through without asking, for repositories whose own rules commit straight to those branches; without it, every such push asks. The exemption only covers pushes to one of that repository's own remotes, and never `--all`, force-pushes, skipped hooks or a command that points Git at another repository (`--git-dir`, `--work-tree`, `-c`, `GIT_*` variables).
+
+```json
+{
+  "language": "en",
+  "owner": "Name used in the guards' messages",
+  "pr_assignee": "github-login",
+  "protected_push_exempt": ["~/path/to/a-repo-that-commits-to-develop"]
+}
+```
+
+`language` is the language of the guards' and the Git hooks' messages: `en` (the default) or `es`.
+
+- `~/.agents/guards-local/`: rules of your own, kept out of this repository. Every `*.py` file there is loaded next to the built-in rules. It needs a `check(action)` function that calls `deny(reason)` or `ask(reason)` from `guards.verdict`, and may have a `context(action)` that returns a note to add to a prompt. `guards.config.raw()` gives it the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
+- `~/.agents/git-hooks-local/<hook name>`: an executable of your own that the global Git hooks run for that hook (`pre-commit`, `pre-push`...); a non-zero exit stops the Git command. `pre-push` gets the refs on its standard input.
+
+## Installing
+
+`./install.sh` links each path to the place in the table (the skills and the compaction hook also into `~/.claude` when it exists) and sets `git config --global core.hooksPath ~/.config/git/hooks`. It can be run again at any time: what is already linked is left alone, and whatever it replaces is moved to `~/.agents/backup/<date and time>/` (or to `BACKUP_DIR`).
+
+What stays by hand, because every agent keeps its own settings file: point each agent's hook configuration at `~/.agents/guards/<agent>.py` (`claude.py` on `UserPromptSubmit` and on `PreToolUse` for `Bash`, `Edit`, `Write`, `NotebookEdit`, `Agent`, `Task` and the Gmail connector's tools that write; `codex.py`; `antigravity.py`), call `handoff-on-compact.sh pre` from Claude Code's `PreCompact` hook and `handoff-on-compact.sh post` from `SessionStart` on `compact`.
+
+The rules assume Taxilane, Herdr and OpenSpec. Without them, the sections and guards that name them simply never apply; trim them from your copy of `AGENTS.md` if you prefer.
+
+To undo it: remove the links, restore what is in the backup folder, run `git config --global --unset core.hooksPath` and delete `~/.agents/state/`, where the guards remember which comment warnings they already gave.
+
+## Checking
+
+- Guards' tests: `cd guards && python3 -m unittest discover -s tests -t .`
+- One rule by hand: `~/.agents/guards/check.py shell "git push --force"` (exits 2 on deny, 3 on ask).
+
+## Language
+
+Everything is written in English. The guards and the Git hooks also carry their messages in Spanish, chosen with `language` in `~/.agents/guards.json`; a new language is one more catalog in `guards/guards/messages.py` and in `git-hooks/messages.py`, and a test checks that every catalog has the same messages. The language agents answer in, and the one the review skills write their reports in, is named in your personal rules; without one, it is English.
+
+## License
+
+Apache License 2.0, see `LICENSE`. The two Compose skills adapt [taste-skill](https://github.com/Leonxlnx/taste-skill) (MIT); its license is in `third-party/taste-skill-LICENSE`.

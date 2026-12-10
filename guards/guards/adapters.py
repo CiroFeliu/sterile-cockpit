@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-from .action import MAIL, PROMPT, SHELL, SUBAGENT, WRITE, Action
+from .action import MAIL, PROMPT, SHELL, SUBAGENT, TOOL, WRITE, Action, read_only
 from . import local, messages
 from .engine import evaluate
 from .verdict import ASK, DENY
@@ -13,15 +13,33 @@ CLAUDE_FILE_TOOLS = {"Edit", "Write", "NotebookEdit"}
 CLAUDE_AGENT_TOOLS = {"Agent", "Task"}
 CLAUDE_MAIL_TOOL = re.compile(r"^mcp__claude_ai_Gmail__(send_message|create_draft|update_draft|reply|forward)$")
 MAIL_FIELDS = ("body", "htmlBody")
+CLAUDE_WRITTEN_FIELDS = ("content", "new_string", "new_source")
 CODEX_SHELL_TOOLS = {"Bash", "shell", "local_shell", "exec_command", "container.exec"}
 PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
 ANTIGRAVITY_SHELL_TOOLS = {"run_command"}
 ANTIGRAVITY_FILE_TOOLS = {"write_file", "edit_file"}
+ANTIGRAVITY_WRITTEN_FIELDS = ("CodeContent", "Content", "ReplacementContent")
 
 
 def absolute(path, cwd):
     candidate = Path(path).expanduser()
     return str(candidate if candidate.is_absolute() or not cwd else Path(cwd) / candidate)
+
+
+def strings(values):
+    return tuple(value for value in values if isinstance(value, str) and value)
+
+
+def patch_additions(patch):
+    added = [line[1:] for line in patch.splitlines() if line.startswith("+")]
+    return ("\n".join(added),) if added else ()
+
+
+def antigravity_written(args):
+    chunks = args.get("ReplacementChunks")
+    chunks = chunks if isinstance(chunks, list) else []
+    nested = [chunk.get("ReplacementContent") for chunk in chunks if isinstance(chunk, dict)]
+    return strings([*(args.get(name) for name in ANTIGRAVITY_WRITTEN_FIELDS), *nested])
 
 
 def claude_action(event):
@@ -31,26 +49,30 @@ def claude_action(event):
         return Action(PROMPT, cwd=cwd, session_dir=session_dir)
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
+    common = {"cwd": cwd, "session_dir": session_dir, "tool": tool, "tool_input": read_only(tool_input)}
     if tool == "Bash":
-        return Action(SHELL, cwd=cwd, session_dir=session_dir, command=tool_input.get("command", ""))
+        return Action(SHELL, command=tool_input.get("command", ""), **common)
     if tool in CLAUDE_FILE_TOOLS:
         target = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-        return Action(WRITE, cwd=cwd, session_dir=session_dir, paths=(target,))
+        written = strings(tool_input.get(name) for name in CLAUDE_WRITTEN_FIELDS)
+        return Action(WRITE, paths=(target,), texts=written, **common)
     if tool in CLAUDE_AGENT_TOOLS:
         return Action(
             SUBAGENT,
-            cwd=cwd,
-            session_dir=session_dir,
             subagent_type=tool_input.get("subagent_type"),
             isolation=tool_input.get("isolation"),
+            texts=strings([tool_input.get("prompt")]),
+            **common,
         )
     if CLAUDE_MAIL_TOOL.match(tool):
         texts = tuple(str(tool_input.get(field) or "") for field in MAIL_FIELDS)
-        return Action(MAIL, cwd=cwd, session_dir=session_dir, texts=texts)
-    return None
+        return Action(MAIL, texts=texts, **common)
+    return Action(TOOL, **common) if tool else None
 
 
 def claude_context(action):
+    if action.kind != PROMPT:
+        return None
     note = local.context(action)
     if note is None:
         return None
@@ -76,12 +98,13 @@ def codex_action(event):
     command = tool_input.get("command", "")
     if isinstance(command, list):
         command = " ".join(command)
+    common = {"session_dir": cwd, "tool": tool, "tool_input": read_only(tool_input)}
     if tool == "apply_patch":
         paths = tuple(absolute(path.strip(), cwd) for path in PATCH_PATH.findall(command))
-        return Action(WRITE, cwd=cwd, session_dir=cwd, paths=paths)
+        return Action(WRITE, cwd=cwd, paths=paths, texts=patch_additions(command), **common)
     if tool in CODEX_SHELL_TOOLS:
-        return Action(SHELL, cwd=tool_input.get("workdir") or cwd, session_dir=cwd, command=command)
-    return None
+        return Action(SHELL, cwd=tool_input.get("workdir") or cwd, command=command, **common)
+    return Action(TOOL, cwd=cwd, **common) if tool else None
 
 
 def codex_output(event, verdict):
@@ -106,11 +129,13 @@ def antigravity_action(event):
     call = event.get("toolCall") or {}
     name = call.get("name", "")
     args = call.get("args") or {}
+    common = {"session_dir": session_dir, "tool": name, "tool_input": read_only(args)}
     if name in ANTIGRAVITY_SHELL_TOOLS:
-        return Action(SHELL, cwd=args.get("Cwd") or cwd, session_dir=session_dir, command=args.get("CommandLine", ""))
+        return Action(SHELL, cwd=args.get("Cwd") or cwd, command=args.get("CommandLine", ""), **common)
     if name in ANTIGRAVITY_FILE_TOOLS:
-        return Action(WRITE, cwd=cwd, session_dir=session_dir, paths=(absolute(args.get("Path", ""), cwd),))
-    return None
+        path = absolute(args.get("Path", ""), cwd)
+        return Action(WRITE, cwd=cwd, paths=(path,), texts=antigravity_written(args), **common)
+    return Action(TOOL, cwd=cwd, **common) if name else None
 
 
 def antigravity_output(event, verdict):

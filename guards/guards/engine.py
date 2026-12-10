@@ -16,6 +16,11 @@ def unreadable(key, error):
     return Verdict(ASK, messages.text(key, path=error.path, detail=error.detail))
 
 
+def source(rule):
+    code = getattr(rule, "__code__", None)
+    return code.co_filename if code else repr(rule)
+
+
 def with_local_rules():
     return (*RULES, *(module.check for module in local.modules()))
 
@@ -35,4 +40,7 @@ def evaluate(action, rules=None):
             verdicts.append(verdict)
         except ConfigError as error:
             verdicts.append(unreadable("config_unreadable", error))
+        except Exception as error:
+            failure = local.LocalRuleError(source(rule), f"{type(error).__name__}: {error}")
+            verdicts.append(unreadable("local_rule_unreadable", failure))
     return strictest(verdicts)

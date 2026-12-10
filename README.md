@@ -36,7 +36,16 @@ The rules name the tools the method is built on: [Taxilane](https://github.com/C
 
 `language` is the language of the guards' and the Git hooks' messages: `en` (the default) or `es`.
 
-- `~/.agents/guards-local/`: rules of your own, kept out of this repository. Every `*.py` file there is loaded next to the built-in rules. It needs a `check(action)` function that calls `deny(reason)` or `ask(reason)` from `guards.verdict`, and may have a `context(action)` that returns a note to add to a prompt. `guards.config.raw()` gives it the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
+- `~/.agents/guards-local/`: rules of your own, kept out of this repository. Every `*.py` file there is loaded next to the built-in rules. It needs a `check(action)` function that calls `deny(reason)` or `ask(reason)` from `guards.verdict`, and may have a `context(action)` that returns a note to add to a prompt. The `action` (`guards.action.Action`) says what the call is about to do:
+  - `kind`: `shell`, `write`, `subagent`, `mail`, `prompt`, or `tool` for any other tool the agent's hook is attached to.
+  - `cwd` and `session_dir`: where the call runs and where the session started.
+  - `command`: the shell command, for `shell`.
+  - `paths`: the files a `write` touches.
+  - `texts`: the text the call puts out: the new text of a `write` (what an edit adds, not what it removes; the added lines of every file of a Codex patch, together), the prompt of a `subagent`, the body of a `mail`.
+  - `subagent_type` and `isolation`, for `subagent`.
+  - `tool` and `tool_input`: the tool's name and its input as the agent sent it, for every tool call. A rule about a `tool` reads everything from them.
+
+  A rule only sees the tools its agent's hook is attached to: to ask before a connector's tool, add it to the hook's matcher (Codex and Antigravity send every tool by default). A call no rule answers goes through without a verdict. `guards.config.raw()` gives a rule the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
 - `~/.agents/git-hooks-local/<hook name>`: an executable of your own that the global Git hooks run for that hook (`pre-commit`, `pre-push`...); a non-zero exit stops the Git command. `pre-push` gets the refs on its standard input.
 
 ## Installing

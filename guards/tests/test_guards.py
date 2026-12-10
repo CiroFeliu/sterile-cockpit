@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from guards import config, local, messages
-from guards.action import SHELL, Action
+from guards.action import SHELL, SUBAGENT, Action
 from guards.adapters import respond
 from guards.engine import evaluate
 
@@ -171,6 +171,59 @@ class LocationTest(unittest.TestCase):
     def test_outside_a_repository_nothing_is_added(self):
         verdict = evaluate(Action(SHELL, cwd="/", command="git push --force"))
         self.assertNotIn("Repository:", verdict.reason)
+
+
+class SubagentsTest(unittest.TestCase):
+    def launch(self, subagent_type, isolation=None):
+        return evaluate(Action(SUBAGENT, cwd="/", subagent_type=subagent_type, isolation=isolation))
+
+    def test_without_the_setting_only_the_built_in_types_go_through(self):
+        use_config(self, {"owner": "Someone"})
+        self.assertIsNone(self.launch("Explore"))
+        verdict = self.launch("docs-search")
+        self.assertEqual(verdict.decision, "deny")
+        self.assertIn("Explore, Plan, claude-code-guide, web-fetch", verdict.reason)
+
+    def test_a_type_without_a_name_is_denied(self):
+        use_config(self, {"owner": "Someone"})
+        self.assertEqual(self.launch(None).decision, "deny")
+
+    def test_listed_types_go_through_and_unlisted_ones_are_denied(self):
+        use_config(self, {"subagents_allowed": ["docs-search", "implementer"]})
+        self.assertIsNone(self.launch("docs-search"))
+        self.assertIsNone(self.launch("implementer"))
+        self.assertIsNone(self.launch("Plan"))
+        self.assertEqual(self.launch("general-purpose").decision, "deny")
+
+    def test_the_deny_message_names_the_built_in_and_the_configured_types(self):
+        use_config(self, {"subagents_allowed": ["docs-search"]})
+        verdict = self.launch("general-purpose")
+        self.assertIn("Explore, Plan, claude-code-guide, docs-search, web-fetch", verdict.reason)
+
+    def test_isolation_is_denied_for_every_type(self):
+        use_config(self, {"subagents_allowed": ["implementer"]})
+        self.assertEqual(self.launch("implementer", isolation="worktree").decision, "deny")
+        self.assertEqual(self.launch("Explore", isolation="remote").decision, "deny")
+
+    def test_spaces_around_a_listed_type_are_ignored(self):
+        use_config(self, {"subagents_allowed": [" docs-search ", "  "]})
+        self.assertIsNone(self.launch("docs-search"))
+        self.assertEqual(self.launch("").decision, "deny")
+
+    def test_a_value_that_is_not_a_list_allows_nothing_more(self):
+        use_config(self, {"subagents_allowed": "implementer"})
+        self.assertEqual(self.launch("implementer").decision, "deny")
+
+    def test_unreadable_config_asks_for_types_that_are_not_built_in(self):
+        use_config(self, "{not json")
+        verdict = self.launch("implementer")
+        self.assertEqual(verdict.decision, "ask")
+        self.assertIn("cannot be read", verdict.reason)
+
+    def test_unreadable_config_keeps_built_in_types_and_isolation_as_they_were(self):
+        use_config(self, "{not json")
+        self.assertIsNone(self.launch("Explore"))
+        self.assertEqual(self.launch("implementer", isolation="worktree").decision, "deny")
 
 
 class MachineToolsTest(unittest.TestCase):

@@ -17,8 +17,21 @@ CLAUDE_WRITTEN_FIELDS = ("content", "new_string", "new_source")
 CODEX_SHELL_TOOLS = {"Bash", "shell", "local_shell", "exec_command", "container.exec"}
 PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
 ANTIGRAVITY_SHELL_TOOLS = {"run_command"}
-ANTIGRAVITY_FILE_TOOLS = {"write_file", "edit_file"}
-ANTIGRAVITY_WRITTEN_FIELDS = ("CodeContent", "Content", "ReplacementContent")
+ANTIGRAVITY_FILE_TOOLS = {
+    "write_file",
+    "edit_file",
+    "write_to_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+    "create_file",
+    "delete_file",
+    "rename_file",
+    "notebook_edit",
+    "edit_notebook",
+}
+ANTIGRAVITY_PATH_FIELDS = ("Path", "TargetFile", "AbsolutePath", "File")
+ANTIGRAVITY_WRITTEN_FIELDS = ("Content", "Replacement", "CodeContent", "ReplacementContent")
+ANTIGRAVITY_EDIT_LISTS = ("Edits", "ReplacementChunks")
 
 
 def absolute(path, cwd):
@@ -35,11 +48,18 @@ def patch_additions(patch):
     return ("\n".join(added),) if added else ()
 
 
+def antigravity_edits(args):
+    lists = (args.get(name) for name in ANTIGRAVITY_EDIT_LISTS)
+    return [edit for edits in lists if isinstance(edits, list) for edit in edits if isinstance(edit, dict)]
+
+
 def antigravity_written(args):
-    chunks = args.get("ReplacementChunks")
-    chunks = chunks if isinstance(chunks, list) else []
-    nested = [chunk.get("ReplacementContent") for chunk in chunks if isinstance(chunk, dict)]
+    nested = [edit.get(name) for edit in antigravity_edits(args) for name in ANTIGRAVITY_WRITTEN_FIELDS]
     return strings([*(args.get(name) for name in ANTIGRAVITY_WRITTEN_FIELDS), *nested])
+
+
+def antigravity_path(args):
+    return next(iter(strings(args.get(name) for name in ANTIGRAVITY_PATH_FIELDS)), "")
 
 
 def claude_action(event):
@@ -128,13 +148,15 @@ def antigravity_action(event):
     session_dir = workspaces[0] if workspaces else cwd
     call = event.get("toolCall") or {}
     name = call.get("name", "")
-    args = call.get("args") or {}
+    args = call.get("args")
+    args = args if isinstance(args, dict) else {}
     common = {"session_dir": session_dir, "tool": name, "tool_input": read_only(args)}
     if name in ANTIGRAVITY_SHELL_TOOLS:
         return Action(SHELL, cwd=args.get("Cwd") or cwd, command=args.get("CommandLine", ""), **common)
     if name in ANTIGRAVITY_FILE_TOOLS:
-        path = absolute(args.get("Path", ""), cwd)
-        return Action(WRITE, cwd=cwd, paths=(path,), texts=antigravity_written(args), **common)
+        path = antigravity_path(args)
+        paths = (absolute(path, cwd),) if path else ()
+        return Action(WRITE, cwd=cwd, paths=paths, texts=antigravity_written(args), **common)
     return Action(TOOL, cwd=cwd, **common) if name else None
 
 

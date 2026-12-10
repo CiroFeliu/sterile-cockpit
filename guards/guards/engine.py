@@ -1,4 +1,4 @@
-from . import gh_api, git_rules, local, machine_tools, mail, memory, messages, subagents
+from . import gh_api, git_rules, local, machine_tools, mail, memory, messages, subagents, writes
 from .config import ConfigError
 from .verdict import ASK, Verdict, strictest
 
@@ -9,6 +9,7 @@ RULES = (
     gh_api.check,
     subagents.check,
     mail.check,
+    writes.check,
 )
 
 

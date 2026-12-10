@@ -23,14 +23,15 @@ The rules name the tools the method is built on: [Taxilane](https://github.com/C
 
 - `~/AGENTS.personal.md`: rules that only apply to you (accounts, schedule, machines, where your notes live). The method refers to it as "my personal rules".
 - `~/AGENTS.private.md`: operational details of private infrastructure. Never in a repository.
-- `~/.agents/guards.json`: what the guards take from you. Every key is optional; a rule whose value is missing is off, and a file that cannot be read makes the guards ask before each tool call instead of switching rules off. `protected_push_exempt` lists the repositories (paths, `~` allowed) where a push to `develop`, `main`, `master` or `epic/*` goes through without asking, for repositories whose own rules commit straight to those branches; without it, every such push asks. The exemption only covers pushes to one of that repository's own remotes, and never `--all`, force-pushes, skipped hooks or a command that points Git at another repository (`--git-dir`, `--work-tree`, `-c`, `GIT_*` variables).
+- `~/.agents/guards.json`: what the guards take from you. Every key is optional; a rule whose value is missing is off (`subagents_allowed` excepted: without it only the built-in types go through), and a file that cannot be read makes the guards ask before each tool call instead of switching rules off. `protected_push_exempt` lists the repositories (paths, `~` allowed) where a push to `develop`, `main`, `master` or `epic/*` goes through without asking, for repositories whose own rules commit straight to those branches; without it, every such push asks. The exemption only covers pushes to one of that repository's own remotes, and never `--all`, force-pushes, skipped hooks or a command that points Git at another repository (`--git-dir`, `--work-tree`, `-c`, `GIT_*` variables). `subagents_allowed` lists the subagent types that go through on top of the built-in read-only ones (`Explore`, `Plan`, `claude-code-guide`, `web-fetch`), for example the agents a plugin brings, written exactly as the Agent tool receives them (a plugin's agents carry its name: `plugin-name:agent-name`); without it, only those four go through. A subagent with `isolation` is denied whatever its type, and a file that cannot be read makes a type that is not built in ask.
 
 ```json
 {
   "language": "en",
   "owner": "Name used in the guards' messages",
   "pr_assignee": "github-login",
-  "protected_push_exempt": ["~/path/to/a-repo-that-commits-to-develop"]
+  "protected_push_exempt": ["~/path/to/a-repo-that-commits-to-develop"],
+  "subagents_allowed": ["plugin-name:agent-name"]
 }
 ```
 

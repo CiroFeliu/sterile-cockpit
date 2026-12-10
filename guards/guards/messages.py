@@ -74,10 +74,10 @@ EN = {
         "repo: the project's `AGENTS.md`/`CLAUDE.md`, `README.md` or the change's `design.md`; "
         "cross-project guidance, in `~/AGENTS.md`."
     ),
-    "subagent_not_read_only": (
+    "subagent_not_allowed": (
         "Agents that are not read-only are opened with Taxilane and Herdr: "
         "`taxilane new <id>` (or `--fix`) and `taxilane open <id> --herdr`, and the task is "
-        "sent with ListAgents + SendMessage. Only read-only subagents are allowed ({allowed})."
+        "sent with ListAgents + SendMessage. The only subagents allowed, without isolation, are: {allowed}."
     ),
 }
 
@@ -153,10 +153,10 @@ ES = {
         "No se usa la memoria de Claude Code (`~/.claude/projects/*/memory/`). Los hechos y convenciones van al "
         "repo: `AGENTS.md`/`CLAUDE.md` del proyecto, `README.md` o el `design.md` del cambio; lo transversal, a `~/AGENTS.md`."
     ),
-    "subagent_not_read_only": (
+    "subagent_not_allowed": (
         "Los agentes que no son de solo lectura se abren con Taxilane y Herdr: "
         "`taxilane new <id>` (o `--fix`) y `taxilane open <id> --herdr`, y la tarea se "
-        "le envía con ListAgents + SendMessage. Como subagentes solo se permiten los de solo lectura ({allowed})."
+        "le envía con ListAgents + SendMessage. Como subagentes solo se permiten, sin aislamiento: {allowed}."
     ),
 }
 

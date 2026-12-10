@@ -45,14 +45,14 @@ The rules name the tools the method is built on: [Taxilane](https://github.com/C
   - `subagent_type` and `isolation`, for `subagent`.
   - `tool` and `tool_input`: the tool's name and its input as the agent sent it, for every tool call. A rule about a `tool` reads everything from them.
 
-  A rule only sees the tools its agent's hook is attached to: to ask before a connector's tool, add it to the hook's matcher (Codex and Antigravity send every tool by default). A call no rule answers goes through without a verdict. `guards.config.raw()` gives a rule the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
+  A rule only sees the tools its agent's hook is attached to (see "Installing"): with the matcher given there, Claude Code sends its own tools that write and every connector's tool, and Codex and Antigravity send every tool. A call no rule answers goes through without a verdict. `guards.config.raw()` gives a rule the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
 - `~/.agents/git-hooks-local/<hook name>`: an executable of your own that the global Git hooks run for that hook (`pre-commit`, `pre-push`...); a non-zero exit stops the Git command. `pre-push` gets the refs on its standard input.
 
 ## Installing
 
 `./install.sh` links each path to the place in the table (the skills and the compaction hook also into `~/.claude` when it exists) and sets `git config --global core.hooksPath ~/.config/git/hooks`. It can be run again at any time: what is already linked is left alone, and whatever it replaces is moved to `~/.agents/backup/<date and time>/` (or to `BACKUP_DIR`).
 
-What stays by hand, because every agent keeps its own settings file: point each agent's hook configuration at `~/.agents/guards/<agent>.py` (`claude.py` on `UserPromptSubmit` and on `PreToolUse` for `Bash`, `Edit`, `Write`, `NotebookEdit`, `Agent`, `Task` and the Gmail connector's tools that write; `codex.py`; `antigravity.py`), call `handoff-on-compact.sh pre` from Claude Code's `PreCompact` hook and `handoff-on-compact.sh post` from `SessionStart` on `compact`.
+What stays by hand, because every agent keeps its own settings file: point each agent's hook configuration at `~/.agents/guards/<agent>.py` (`claude.py` on `UserPromptSubmit` and on `PreToolUse` for `Bash`, `Edit`, `Write`, `NotebookEdit`, `Agent`, `Task` and every connector's tool, matcher `^(Bash|Edit|Write|NotebookEdit|Agent|Task|mcp__.*)$`; `codex.py` and `antigravity.py` on every tool), call `handoff-on-compact.sh pre` from Claude Code's `PreCompact` hook and `handoff-on-compact.sh post` from `SessionStart` on `compact`.
 
 The rules assume Taxilane, Herdr and OpenSpec. Without them, the sections and guards that name them simply never apply; trim them from your copy of `AGENTS.md` if you prefer.
 

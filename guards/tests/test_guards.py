@@ -293,6 +293,42 @@ class AdaptersTest(unittest.TestCase):
         self.assertEqual(respond("antigravity", write)["decision"], "deny")
         self.assertEqual(respond("antigravity", ask)["decision"], "ask")
 
+    def test_antigravity_file_tools_are_writes_to_their_path(self):
+        memory = "/Users/someone/.claude/projects/p/memory/a.md"
+        calls = [
+            ("write_file", {"Path": memory, "Content": "x"}),
+            ("edit_file", {"Path": memory, "Target": "x", "Replacement": "y"}),
+            ("edit_file", {"Path": memory, "Edits": [{"Target": "x", "Replacement": "y"}]}),
+            ("write_to_file", {"TargetFile": memory, "CodeContent": "x"}),
+            ("replace_file_content", {"TargetFile": memory, "TargetContent": "x", "ReplacementContent": "y"}),
+            ("multi_replace_file_content", {"TargetFile": memory, "ReplacementChunks": []}),
+        ]
+        for name, args in calls:
+            event = {"hookEventName": "PreToolUse", "cwd": "/", "toolCall": {"name": name, "args": args}}
+            self.assertEqual(respond("antigravity", event)["decision"], "deny", name)
+            args = {**args, "Path" if "Path" in args else "TargetFile": "/work/notes.md"}
+            event["toolCall"]["args"] = args
+            self.assertIsNone(respond("antigravity", event), name)
+
+    def test_antigravity_relative_paths_are_resolved_from_cwd(self):
+        event = {
+            "hookEventName": "PreToolUse",
+            "cwd": "/Users/someone",
+            "toolCall": {"name": "write_to_file", "args": {"TargetFile": ".claude/projects/p/memory/a.md", "CodeContent": "x"}},
+        }
+        self.assertEqual(respond("antigravity", event)["decision"], "deny")
+
+    def test_antigravity_write_without_a_known_path_asks(self):
+        for name, args in (("write_to_file", {"Target": "/a", "CodeContent": "x"}), ("delete_file", {}), ("write_file", "not a mapping")):
+            event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": name, "args": args}}
+            self.assertEqual(respond("antigravity", event)["decision"], "ask", name)
+
+    def test_antigravity_other_file_tools_are_writes(self):
+        memory = "/Users/someone/.claude/projects/p/memory/a.md"
+        for name, field in (("create_file", "Path"), ("delete_file", "AbsolutePath"), ("notebook_edit", "File"), ("rename_file", "TargetFile")):
+            event = {"hookEventName": "PreToolUse", "cwd": "/", "toolCall": {"name": name, "args": {field: memory}}}
+            self.assertEqual(respond("antigravity", event)["decision"], "deny", name)
+
     def test_antigravity_allows_reads(self):
         event = {"hookEventName": "PreToolUse", "cwd": "/", "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}
         self.assertIsNone(respond("antigravity", event))

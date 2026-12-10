@@ -79,18 +79,37 @@ class LocalRuleInputsTest(unittest.TestCase):
         self.assertIn("calendar Review", reason)
 
     def test_antigravity_file_tools_carry_the_new_text(self):
-        for args in ({"CodeContent": "secret-id"}, {"ReplacementChunks": [{"TargetContent": "x", "ReplacementContent": "secret-id"}]}):
-            event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": "edit_file", "args": {"Path": "a", **args}}}
-            self.assertEqual(respond("antigravity", event)["decision"], "deny", args)
+        written = [
+            ("write_file", {"Path": "a", "Content": "secret-id"}),
+            ("edit_file", {"Path": "a", "Target": "x", "Replacement": "secret-id"}),
+            ("edit_file", {"Path": "a", "Edits": [{"Target": "x", "Replacement": "y"}, {"Target": "z", "Replacement": "secret-id"}]}),
+            ("write_to_file", {"TargetFile": "a", "CodeContent": "secret-id"}),
+            ("replace_file_content", {"TargetFile": "a", "TargetContent": "x", "ReplacementContent": "secret-id"}),
+            ("multi_replace_file_content", {"TargetFile": "a", "ReplacementChunks": [{"TargetContent": "x", "ReplacementContent": "secret-id"}]}),
+        ]
+        for name, args in written:
+            event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": name, "args": args}}
+            self.assertEqual(respond("antigravity", event)["decision"], "deny", name)
+
+    def test_antigravity_text_that_is_only_replaced_does_not_count(self):
+        removed = [
+            ("edit_file", {"Path": "a", "Target": "secret-id", "Replacement": "x"}),
+            ("edit_file", {"Path": "a", "Edits": [{"Target": "secret-id", "Replacement": "x"}]}),
+            ("replace_file_content", {"TargetFile": "a", "TargetContent": "secret-id", "ReplacementContent": "x"}),
+        ]
+        for name, args in removed:
+            event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": name, "args": args}}
+            self.assertIsNone(respond("antigravity", event), name)
 
     def test_antigravity_other_tools_reach_local_rules(self):
         event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": "mcp__calendar__create_event", "args": {}}}
         self.assertEqual(respond("antigravity", event)["decision"], "ask")
 
-    def test_antigravity_chunks_that_are_not_a_list_are_ignored(self):
-        args = {"Path": "/Users/someone/.claude/projects/p/memory/a.md", "ReplacementChunks": 3}
-        event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": "edit_file", "args": args}}
-        self.assertEqual(respond("antigravity", event)["decision"], "deny")
+    def test_antigravity_edit_lists_that_are_not_lists_are_ignored(self):
+        for field in ("Edits", "ReplacementChunks"):
+            args = {"Path": "/Users/someone/.claude/projects/p/memory/a.md", field: 3}
+            event = {"hookEventName": "PreToolUse", "cwd": "/work", "toolCall": {"name": "edit_file", "args": args}}
+            self.assertEqual(respond("antigravity", event)["decision"], "deny", field)
 
     def test_a_local_rule_that_fails_on_a_call_asks(self):
         verdict = claude("mcp__calendar__create_event", ["not", "a", "mapping"])

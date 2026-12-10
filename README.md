@@ -41,7 +41,7 @@ The rules name the tools the method is built on: [Taxilane](https://github.com/C
   - `kind`: `shell`, `write`, `subagent`, `mail`, `prompt`, or `tool` for any other tool the agent's hook is attached to.
   - `cwd` and `session_dir`: where the call runs and where the session started.
   - `command`: the shell command, for `shell`.
-  - `paths`: the files a `write` touches.
+  - `paths`: the files a `write` touches. Claude Code's `Edit`, `Write` and `NotebookEdit`, Codex's `apply_patch` and Antigravity's `write_file` and `edit_file` (the ones its hook receives today), `write_to_file`, `replace_file_content` and `multi_replace_file_content` (the names it has used before and its binary still carries) and its other file tools are writes. A write whose file the guards cannot tell from its input asks.
   - `texts`: the text the call puts out: the new text of a `write` (what an edit adds, not what it removes; the added lines of every file of a Codex patch, together), the prompt of a `subagent`, the body of a `mail`.
   - `subagent_type` and `isolation`, for `subagent`.
   - `tool` and `tool_input`: the tool's name and its input as the agent sent it, for every tool call. A rule about a `tool` reads everything from them.

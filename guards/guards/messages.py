@@ -8,6 +8,10 @@ EN = {
         "The guards' configuration ({path}) cannot be read ({detail}). "
         "While it stays like this, the rules that depend on it are not applied: fix it before going on."
     ),
+    "write_without_path": (
+        "`{tool}` writes a file, but the guards cannot tell which one from its input, "
+        "so the rules about paths cannot check it. Confirm."
+    ),
     "local_rule_unreadable": (
         "The local rule {path} cannot be loaded ({detail}). "
         "While it stays like this, the local rules are not applied: fix it before going on."
@@ -86,6 +90,10 @@ ES = {
     "config_unreadable": (
         "La configuración de las guardas ({path}) no se puede leer ({detail}). "
         "Mientras siga así, las reglas que dependen de ella no se aplican: arréglala antes de continuar."
+    ),
+    "write_without_path": (
+        "`{tool}` escribe un archivo, pero las guardas no pueden saber cuál por su entrada, "
+        "así que las reglas sobre rutas no pueden comprobarlo. Confirma."
     ),
     "local_rule_unreadable": (
         "La regla local {path} no se puede cargar ({detail}). "

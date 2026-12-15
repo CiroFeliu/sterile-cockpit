@@ -170,10 +170,10 @@ Write to me in the language my personal rules name, with the labels below transl
 
 When a turn ends with work done (changes, commands, an investigation), the final message follows this order. A part with no content is written with a single word, "nothing" (for example, `**What failed or was skipped:** nothing.`), with no sentence explaining that it is empty:
 
-1. **I need you for:** the decisions, confirmations or actions that depend on me, one per line and with what I need to answer yes or no. If there is more than one, they are numbered (1., 2., 3.) so I can answer each by its number. If there is none, this part doesn't appear.
-2. **Result:** in one sentence, whether the goal was met, met in part or not met.
-3. **What was done:** two or three lines, just enough to spot a mistake without reading every step. Full file paths when they matter.
-4. **What failed or was skipped:** everything that didn't go as expected and why: failing tests, files or pages that couldn't be read, skipped steps, assumptions made. This part is never left out when there is something to tell, however small.
+1. **Result:** in one sentence, whether the goal was met, met in part or not met.
+2. **What was done:** two or three lines, just enough to spot a mistake without reading every step. Full file paths when they matter.
+3. **What failed or was skipped:** everything that didn't go as expected and why: failing tests, files or pages that couldn't be read, skipped steps, assumptions made. This part is never left out when there is something to tell, however small.
+4. **I need you for:** the decisions, confirmations or actions that depend on me, one per line and with what I need to answer yes or no. If there is more than one, they are numbered (1., 2., 3.) so I can answer each by its number. If there is none, this part doesn't appear. It goes last so it is the last thing I read before answering.
 
 ### OpenSpec changes I have to approve
 
@@ -186,7 +186,7 @@ When an agent leaves an OpenSpec change ready for me to review or approve (at th
 - **Risks:** the risks or doubts that could change my decision.
 - **Tasks:** the blocks of work, one line each.
 
-The decisions I have to take still go in "I need you for:", at the very top.
+The decisions I have to take still go in "I need you for:", at the very end.
 
 ### Questions and conversation
 

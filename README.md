@@ -12,9 +12,9 @@ It is written in the first person: "I" and "me" are the person the agent works f
 |---|---|---|
 | `AGENTS.md` | The rules: commit cadence, one worktree and one session per change, code review before a pull request, nothing private in any repository, no comments in code, session hygiene, response style | `~/AGENTS.md` |
 | `guards/` | A Python package that turns each tool call of an agent into a neutral action (a shell command, a file write, a subagent, an email, a prompt) and answers deny or ask. Thin adapters for Claude Code, Codex and Antigravity CLI | `~/.agents/guards` |
-| `git-hooks/` | Global Git hooks (`core.hooksPath`): `gitleaks` on commit and push, a warning for added comments, and your own local hooks | `~/.config/git/hooks` |
+| `git-hooks/` | Global Git hooks (`core.hooksPath`): `gitleaks` on commit and push, a warning for added comments, a warning when a pull, merge, rebase or checkout changes what agents run in the repository, and your own local hooks | `~/.config/git/hooks` |
 | `claude-hooks/` | Claude Code hooks that belong to the method: on compaction, one tells the summary what to keep and reminds the session to write the handoff note | `~/.claude/hooks` |
-| `skills/` | Skills in the open `SKILL.md` format: design review, SonarQube Cloud review, and two for Compose Multiplatform UI | `~/.agents/skills/<name>` |
+| `skills/` | Skills in the open `SKILL.md` format, for the procedures the rules only point to: handing a change to another session, working from GitHub issues, multi-repo changes, design review, SonarQube Cloud review, and two for Compose Multiplatform UI | `~/.agents/skills/<name>` |
 | `bin/gh-issue-status` | Reads and sets GitHub's native issue status | `~/.local/bin/gh-issue-status` (put `~/.local/bin` on your `PATH`) |
 
 The rules name the tools the method is built on: [Taxilane](https://github.com/CiroFeliu/Taxilane) for worktrees, Herdr for sessions, OpenSpec for planning, `gh` for GitHub. They also lean on Claude Code's own pieces where it is the agent: its `code-review` skill, the `Explore` subagent and messages between sessions.
@@ -48,6 +48,16 @@ The rules name the tools the method is built on: [Taxilane](https://github.com/C
 
   A rule only sees the tools its agent's hook is attached to (see "Installing"): with the matcher given there, Claude Code sends its own tools that write and every connector's tool, and Codex and Antigravity send every tool. A call no rule answers goes through without a verdict. `guards.config.raw()` gives a rule the whole `guards.json`, so a rule can keep its settings under a key of its own. A file that cannot be loaded makes the guards ask instead of running without it.
 - `~/.agents/git-hooks-local/<hook name>`: an executable of your own that the global Git hooks run for that hook (`pre-commit`, `pre-push`...); a non-zero exit stops the Git command. `pre-push` gets the refs on its standard input.
+
+## What the guards and hooks enforce
+
+- **Deny**: writes under `~/.claude/projects/*/memory/`; any force-push; skipping Git hooks with `--no-verify` (or `-n` on a commit); `git add -A`/`git add .`; `git switch`/`git checkout` of a branch and `gh pr checkout` in the worktree the session started in; `gh pr create` without the configured assignee or from a branch behind its base (it fetches the base first); `herdr pane send-text`/`send-keys`/`run`; `herdr workspace create`/`herdr agent start`; subagents that are neither read-only nor listed under `subagents_allowed`, and any with `isolation`.
+- **Ask first**: a push to `develop`, `main`, `master` or `epic/*` (or `--all`), except from a repository under `protected_push_exempt`; `taxilane clean --yes`; `herdr plugin` writes; `brew` writes; any `gh api` call that writes (a method other than GET/HEAD, a body via `-f`/`-F`/`--input`, or a GraphQL mutation or query read from a file). Reads have no ask rule, so reviews and subagents read through the API without stopping. Codex can't ask from a hook, so there an ask becomes a deny that says it needs confirmation.
+- **Comments**: on `git commit`, denies once when the diff adds lines that look like comments, listing them; repeating the same commit goes through, which is only for false positives.
+- **Links in Gmail** (Claude Code's Gmail connector: `send_message`, `create_draft`, `update_draft`, `reply`, `forward`): denies a body with a link, because the connector rewrites links into a `google.com/url?q=` redirect. Emails with links are written and sent from Gmail through a browser agent.
+- **Compaction** (Claude Code, `handoff-on-compact.sh`): tells the summary what to keep and, afterwards, reminds the session to write the handoff note.
+- **Git itself, for every agent and the person** (`core.hooksPath`, one `_dispatch` script behind every hook name): `gitleaks` on what is staged and on what is about to be pushed, your local hook for that name, a warning for added comments, a warning after a pull, merge, rebase or branch checkout that changes agent settings or hooks (`.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.gemini/`, `.cursor/rules/`, `.vscode/tasks.json`, `.github/workflows/`, at any depth) or brings a script of 100 KiB or more inside `.github/`, with the `git diff` to read (it never blocks, and warns about your own changes too: repository-planted agent hooks run as soon as an agent opens the folder; a new clone or worktree only warns about the large script), and then the repository's own `.git/hooks/<name>`. A repository that sets its own `core.hooksPath` (husky and the like) bypasses all of this.
+- `check.py shell|write|prompt <value>` runs the same rules from any terminal.
 
 ## Installing
 

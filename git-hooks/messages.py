@@ -15,6 +15,12 @@ EN = {
     "gitleaks_missing": "warning: gitleaks is not installed; nothing was scanned for secrets.",
     "comments_added": "warning: this commit adds lines that look like comments (rule: no comments in code):",
     "more_lines": "... and {count} more",
+    "agent_config_changed": (
+        "warning: this update changes what agents run in this repository (hooks, rules, tasks, workflows). "
+        "Read the diff before opening an agent here:"
+    ),
+    "large_github_script": "  {path} ({kib} KiB script inside .github/)",
+    "agent_config_diff": "  {command}",
 }
 
 ES = {
@@ -26,6 +32,12 @@ ES = {
     "gitleaks_missing": "aviso: gitleaks no está instalado; no se han buscado secretos.",
     "comments_added": "aviso: este commit añade líneas que parecen comentarios (regla: sin comentarios en código):",
     "more_lines": "... y {count} más",
+    "agent_config_changed": (
+        "aviso: esta actualización cambia lo que ejecutan los agentes en este repositorio (hooks, reglas, tareas, workflows). "
+        "Lee el diff antes de abrir un agente aquí:"
+    ),
+    "large_github_script": "  {path} (script de {kib} KiB dentro de .github/)",
+    "agent_config_diff": "  {command}",
 }
 
 CATALOGS = {"en": EN, "es": ES}

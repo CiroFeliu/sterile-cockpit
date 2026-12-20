@@ -6,6 +6,12 @@ argument-hint: "[weekly|release] [branch]"
 
 Read-only design review. It doesn't hunt bugs line by line (that is `code-review`): it looks for the debt no barrier watches yet and proposes how to watch it.
 
+## Cadence
+
+- Every week, in a fixed slot that the user's personal rules name, and before preparing any release (`release`, everything since the last tag).
+- In a repo analysed by SonarQube Cloud, the weekly slot opens with `/sonar-review`, right before this one. This review reads its report and doesn't repeat its findings.
+- Afterwards, the user decides which findings become issues, possible bugs first. A finding fixed without leaving a barrier (an architecture test, a linter rule, a contract test, a cap that only goes down), or a written reason why it can't have one, is not done.
+
 ## Rules
 
 - **Read-only** on the reviewed repo: don't edit it, don't commit to it, don't switch branches, don't create worktrees, don't open issues or comment on GitHub. You only write the report in the user's notes and, if their personal rules ask for it, its link.
